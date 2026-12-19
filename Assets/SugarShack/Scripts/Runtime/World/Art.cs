@@ -26,6 +26,23 @@ namespace SugarShack
         public static readonly Color Steam = new Color(1f, 1f, 1f, 0.8f);
         public static readonly Color Focus = new Color(1.00f, 0.85f, 0.35f);
         public static readonly Color Awning = new Color(0.85f, 0.30f, 0.25f);
+        public static readonly Color Interior = new Color(0.14f, 0.10f, 0.09f);
+        public static readonly Color InteriorWall = new Color(0.58f, 0.42f, 0.30f);
+        public static readonly Color Floorboards = new Color(0.45f, 0.33f, 0.24f);
+        public static readonly Color Road = new Color(0.55f, 0.52f, 0.50f);
+        public static readonly Color SignBoard = new Color(0.86f, 0.74f, 0.52f);
+        public static readonly Color Stone = new Color(0.55f, 0.55f, 0.57f);
+        public static readonly Color Iron = new Color(0.20f, 0.20f, 0.22f);
+        public static readonly Color Brick = new Color(0.60f, 0.28f, 0.22f);
+        public static readonly Color BoilingSap = new Color(0.90f, 0.70f, 0.35f);
+        public static readonly Color SapFoam = new Color(0.98f, 0.92f, 0.75f);
+        public static readonly Color Skin = new Color(0.95f, 0.78f, 0.65f);
+        public static readonly Color[] Coats =
+        {
+            new Color(0.25f, 0.42f, 0.65f),
+            new Color(0.75f, 0.25f, 0.25f),
+            new Color(0.35f, 0.55f, 0.35f),
+        };
     }
 
     /// <summary>

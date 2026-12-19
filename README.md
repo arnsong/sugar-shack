@@ -17,11 +17,19 @@ If Unity asks to enable the new Input System and restart, say **Yes**.
 
 After the first open, commit the generated `.meta` files and `ProjectSettings/` folder so everyone shares the same asset IDs and settings.
 
+### Screens
+
+- **Woodlot:** tap maples and collect sap into the gathering tank.
+- **Sugarhouse:** outside shows the steaming shack and tank; go inside to tend the fire and watch the sap boil. The boiling rig changes as you upgrade (kettle, flat pan, evaporator).
+- **Farm stand:** sell jars to the customers who line up.
+
 ### Controls
 
 | Action | Mouse / touch | Gamepad | Keyboard |
 | --- | --- | --- | --- |
 | Tap a tree / collect sap / stoke / sell | Click or tap it | Bumpers or d-pad to choose, A to use | A/D or arrows to choose, Space to use |
+| Move between screens | Buttons at the top, or click a signpost | Triggers | Q / E |
+| Go into / out of the sugarhouse | Click the sugarhouse or the door, or the top button | Select it and press A | Select it and press Space |
 | Shop | Shop button | Y | Tab or B |
 | Close menu | Click the button | B | Esc |
 

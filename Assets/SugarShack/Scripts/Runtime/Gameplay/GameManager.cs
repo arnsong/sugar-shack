@@ -17,6 +17,7 @@ namespace SugarShack
         const float AutosaveSeconds = 30f;
 
         public GameState State { get; private set; }
+        public Area CurrentArea { get; private set; } = Area.Woodlot;
 
         World world;
         Hud hud;
@@ -53,6 +54,7 @@ namespace SugarShack
             }
 
             world.SyncTrees(State);
+            GoTo(Area.Woodlot);
         }
 
         void OnDestroy()
@@ -65,7 +67,7 @@ namespace SugarShack
             HandleInput();
             Simulation.Tick(State, Time.deltaTime);
             world.Refresh(State);
-            hud.Refresh(State, FocusedPrompt());
+            hud.Refresh(State, CurrentArea, FocusedPrompt());
 
             autosaveTimer += Time.unscaledDeltaTime;
             if (autosaveTimer >= AutosaveSeconds) Save();
@@ -90,7 +92,7 @@ namespace SugarShack
             SaveSystem.Delete();
             State = GameState.NewGame();
             world.SyncTrees(State);
-            focusIndex = -1;
+            GoTo(Area.Woodlot);
             Save();
             hud.ShowWelcome();
         }
@@ -109,19 +111,32 @@ namespace SugarShack
             // While a menu is open, the UI's own navigation handles the gamepad.
             if (hud.ShopOpen || hud.IsModalOpen)
             {
-                world.SetFocus(null, cam);
+                world.SetFocus(null);
                 return;
             }
 
-            int delta = GameInput.CycleDelta();
-            if (delta != 0)
+            int areaDelta = GameInput.AreaDelta();
+            if (areaDelta != 0)
             {
-                int n = world.Interactables.Count;
+                // Triggers / Q and E step along the path: woodlot, sugarhouse, farm stand.
+                if (CurrentArea == Area.SugarhouseInside) GoTo(Area.SugarhouseOutside);
+                else if (CurrentArea == Area.Woodlot && areaDelta > 0) GoTo(Area.SugarhouseOutside);
+                else if (CurrentArea == Area.SugarhouseOutside) GoTo(areaDelta > 0 ? Area.FarmStand : Area.Woodlot);
+                else if (CurrentArea == Area.FarmStand && areaDelta < 0) GoTo(Area.SugarhouseOutside);
+            }
+
+            var here = world.InteractablesIn(CurrentArea);
+            int delta = GameInput.CycleDelta();
+            if (delta != 0 && here.Count > 0)
+            {
+                int n = here.Count;
                 focusIndex = focusIndex < 0 ? 0 : ((focusIndex + delta) % n + n) % n;
             }
 
-            if (GameInput.ConfirmPressed() && focusIndex >= 0 && focusIndex < world.Interactables.Count)
-                world.Interactables[focusIndex].Interact(this);
+            var area = CurrentArea;
+            if (GameInput.ConfirmPressed() && focusIndex >= 0 && focusIndex < here.Count)
+                here[focusIndex].Interact(this);
+            if (area != CurrentArea) return; // the interaction moved us to another screen
 
             if (GameInput.TryGetPointerPress(out Vector2 screenPos) && !IsOverUi(screenPos))
             {
@@ -133,7 +148,8 @@ namespace SugarShack
                 }
             }
 
-            world.SetFocus(GameInput.UsingDirectionalInput && focusIndex >= 0 ? world.Interactables[focusIndex] : null, cam);
+            here = world.InteractablesIn(CurrentArea);
+            world.SetFocus(GameInput.UsingDirectionalInput && focusIndex >= 0 && focusIndex < here.Count ? here[focusIndex] : null);
         }
 
         bool IsOverUi(Vector2 screenPos)
@@ -148,8 +164,9 @@ namespace SugarShack
 
         string FocusedPrompt()
         {
-            if (!GameInput.UsingDirectionalInput || focusIndex < 0 || focusIndex >= world.Interactables.Count) return null;
-            return world.Interactables[focusIndex].Prompt(State);
+            var here = world.InteractablesIn(CurrentArea);
+            if (!GameInput.UsingDirectionalInput || focusIndex < 0 || focusIndex >= here.Count) return null;
+            return here[focusIndex].Prompt(State);
         }
 
         // ---- World interactions ---------------------------------------------
@@ -176,11 +193,21 @@ namespace SugarShack
             hud.Popup(tree.PopupPoint, moved > 0.05 ? $"+{moved:0.0} L sap" : "Bucket's empty", moved > 0.05 ? Palette.Sap : Color.white);
         }
 
-        public void OnShackClicked(SugarShackBuilding shack)
+        /// <summary>Move to another screen.</summary>
+        public void GoTo(Area area)
         {
-            shack.Punch();
+            CurrentArea = area;
+            focusIndex = GameInput.UsingDirectionalInput ? 0 : -1;
+            world.ShowArea(area);
+            world.SetFocus(null);
+            hud.SetArea(area);
+        }
+
+        public void OnStoke(BoilingArch arch)
+        {
+            arch.Punch();
             Simulation.Stoke(State);
-            hud.Popup(shack.PopupPoint, State.tankSap > 0.001 ? "Stoked! Boiling faster" : "Stoked, but the tank is empty", Palette.Fire);
+            hud.Popup(arch.PopupPoint, State.tankSap > 0.001 ? "Stoked! Boiling faster" : "Stoked, but there's no sap", Palette.Fire);
         }
 
         public void OnStandClicked(FarmStand stand)

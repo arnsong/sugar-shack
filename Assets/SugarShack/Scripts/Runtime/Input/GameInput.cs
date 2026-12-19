@@ -90,6 +90,30 @@ namespace SugarShack
             return d;
         }
 
+        /// <summary>-1 / +1 to walk to the previous / next screen (triggers, Q / E).</summary>
+        public static int AreaDelta()
+        {
+            int d = 0;
+#if ENABLE_INPUT_SYSTEM
+            var pad = Gamepad.current;
+            if (pad != null)
+            {
+                if (pad.leftTrigger.wasPressedThisFrame) d--;
+                if (pad.rightTrigger.wasPressedThisFrame) d++;
+            }
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.qKey.wasPressedThisFrame) d--;
+                if (kb.eKey.wasPressedThisFrame) d++;
+            }
+#else
+            if (Input.GetKeyDown(KeyCode.Q)) d--;
+            if (Input.GetKeyDown(KeyCode.E)) d++;
+#endif
+            return d;
+        }
+
         /// <summary>Open or close the shop (gamepad Y / Triangle, Tab, B).</summary>
         public static bool ShopTogglePressed()
         {

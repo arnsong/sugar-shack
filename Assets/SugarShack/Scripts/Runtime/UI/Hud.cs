@@ -27,6 +27,9 @@ namespace SugarShack
         GameObject shopPanel, modal;
         Text modalTitle, modalBody;
         Button modalButton, shopButton;
+        Button navWoodlot, navSugarhouse, navStand, navInOut;
+        Text navInOutLabel;
+        Area area;
         readonly Dictionary<UpgradeId, ShopRow> rows = new Dictionary<UpgradeId, ShopRow>();
         readonly List<PopupItem> popups = new List<PopupItem>();
         float refreshTimer;
@@ -88,6 +91,7 @@ namespace SugarShack
             // Shop button (bottom right)
             shopButton = MakeButton("ShopButton", transform, "Shop  (Tab / Y)", new Vector2(1, 0), new Vector2(-24, 24), new Vector2(300, 80), ToggleShop);
 
+            BuildNav();
             BuildShop();
             BuildModal();
         }
@@ -103,6 +107,35 @@ namespace SugarShack
 #else
             es.AddComponent<StandaloneInputModule>();
 #endif
+        }
+
+        void BuildNav()
+        {
+            var bar = Panel("Nav", transform, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(860, 84));
+            navWoodlot = MakeButton("Woodlot", bar.transform, "Woodlot", new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(200, 64), () => gm.GoTo(Area.Woodlot));
+            navSugarhouse = MakeButton("Sugarhouse", bar.transform, "Sugarhouse", new Vector2(0, 0.5f), new Vector2(220, 0), new Vector2(220, 64), () => gm.GoTo(Area.SugarhouseOutside));
+            navStand = MakeButton("FarmStand", bar.transform, "Farm stand", new Vector2(0, 0.5f), new Vector2(450, 0), new Vector2(200, 64), () => gm.GoTo(Area.FarmStand));
+            navInOut = MakeButton("InOut", bar.transform, "Go inside", new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(190, 64),
+                () => gm.GoTo(area == Area.SugarhouseInside ? Area.SugarhouseOutside : Area.SugarhouseInside));
+            navInOutLabel = navInOut.GetComponentInChildren<Text>();
+            foreach (var b in new[] { navWoodlot, navSugarhouse, navStand, navInOut })
+                b.GetComponentInChildren<Text>().fontSize = 24;
+        }
+
+        public void SetArea(Area a)
+        {
+            area = a;
+            bool inSugarhouse = a == Area.SugarhouseOutside || a == Area.SugarhouseInside;
+            SetNavColor(navWoodlot, a == Area.Woodlot);
+            SetNavColor(navSugarhouse, inSugarhouse);
+            SetNavColor(navStand, a == Area.FarmStand);
+            navInOut.gameObject.SetActive(inSugarhouse);
+            navInOutLabel.text = a == Area.SugarhouseInside ? "Step outside" : "Go inside";
+        }
+
+        static void SetNavColor(Button b, bool current)
+        {
+            b.GetComponent<Image>().color = current ? ButtonColor : ButtonDisabled;
         }
 
         void BuildShop()
@@ -169,10 +202,10 @@ namespace SugarShack
         {
             ShowModal("Welcome to Sugar Shack",
                 "Late winter, and the sap is starting to run.\n\n" +
-                "Tap a maple, collect its sap, and the fire in the shack\n" +
-                "boils it into syrup. Sell jars at the farm stand and\n" +
-                "spend your coins in the shop.\n\n" +
-                "Mouse or touch: click things.  Gamepad: bumpers to\nchoose, A to use, Y for the shop.");
+                "Tap maples and collect sap in the woodlot, boil it into\n" +
+                "syrup in the sugarhouse, and sell jars at the farm stand.\n" +
+                "Use the buttons at the top to move between places.\n\n" +
+                "Mouse or touch: click things.  Gamepad: bumpers to choose,\nA to use, triggers to move, Y for the shop.");
         }
 
         public void ShowAwaySummary(OfflineReport r)
@@ -219,7 +252,7 @@ namespace SugarShack
             p.text.transform.SetAsLastSibling();
         }
 
-        public void Refresh(GameState s, string focusPrompt)
+        public void Refresh(GameState s, Area here, string focusPrompt)
         {
             UpdatePopups();
 
@@ -237,19 +270,36 @@ namespace SugarShack
             var weather = Weather.ForDay(s.year, s.day);
             calendar.text = $"Year {s.year}, day {s.day} of {GameBalance.DaysPerSeason}\n{Weather.Describe(weather)}";
 
-            hint.text = focusPrompt ?? GuideHint(s);
+            hint.text = focusPrompt ?? GuideHint(s, here);
 
             if (ShopOpen) RefreshShop(s);
         }
 
         // ---- Internals ------------------------------------------------------
 
-        string GuideHint(GameState s)
+        string GuideHint(GameState s, Area here)
         {
-            if (s.TappedCount == 0) return "Click a maple tree to tap it";
-            if (s.tankSap < 1 && s.syrupLiters < GameBalance.JarLiters && s.lifetimeJarsSold == 0) return "Wait for sap to drip, then click the tree to collect it";
-            if (s.lifetimeJarsSold == 0 && s.Jars == 0) return "The shack boils sap into syrup. Click it to stoke the fire";
-            if (s.lifetimeJarsSold == 0) return "Click the farm stand to sell a jar";
+            bool sold = s.lifetimeJarsSold > 0;
+            switch (here)
+            {
+                case Area.Woodlot:
+                    if (s.TappedCount == 0) return "Click a maple tree to tap it";
+                    if (!sold && s.tankSap < 2 && s.syrupLiters <= 0) return "Wait for sap to drip, then click the tree to collect it";
+                    if (!sold && s.Jars > 0) return "Syrup's ready! Head to the farm stand to sell it";
+                    if (!sold) return "Sap is in the tank. Head to the sugarhouse to boil it";
+                    break;
+                case Area.SugarhouseOutside:
+                    if (!sold && s.Jars > 0) return "Take the path to the farm stand to sell your syrup";
+                    if (!sold) return "Go inside to tend the fire";
+                    return "Steam means the sugarhouse is boiling";
+                case Area.SugarhouseInside:
+                    if (s.tankSap < 0.01) return "No sap to boil. Collect more in the woodlot";
+                    if (!sold) return "Click the fire to stoke it and boil faster";
+                    return "Stoke the fire to boil faster";
+                case Area.FarmStand:
+                    if (s.Jars > 0) return "Click the stand to sell a jar";
+                    return "No jars yet. Boil sap in the sugarhouse";
+            }
             if (s.tapsBought == 0) return "Open the shop and buy another spile and bucket";
             return "Find the slowest step and upgrade it";
         }
