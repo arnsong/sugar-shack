@@ -2,7 +2,7 @@
 
 A cozy clicker/idle game about maple sugaring: tap trees, collect sap, boil it into syrup, sell jars, and grow from one bucket to a sugarhouse that runs while you're away.
 
-Built in Unity for PC first, then mobile and console. This is the **playable prototype**: placeholder low-poly shapes, but the full game loop works.
+Built in Unity for PC first, then mobile and console. This is the **playable prototype**: placeholder low-poly shapes seen from an isometric camera, but the full game loop works.
 
 Design doc: [Maple syrup game design](https://claude.ai/artifact/2rqs4ugTayEgPz8NtNKPFc)
 

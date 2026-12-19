@@ -34,15 +34,15 @@ namespace SugarShack
 
         void BuildEnvironment()
         {
-            // Camera: a fixed three-quarter view over the whole homestead.
+            // Camera: isometric (orthographic, 30 degrees down, 45 degrees around).
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             camGo.transform.SetParent(root, false);
             Camera = camGo.AddComponent<Camera>();
             Camera.clearFlags = CameraClearFlags.SolidColor;
             Camera.backgroundColor = Palette.Sky;
-            Camera.fieldOfView = 42f;
-            camGo.transform.position = new Vector3(0f, 13f, -15f);
-            camGo.transform.LookAt(new Vector3(0f, 0f, 2.5f));
+            Camera.orthographic = true;
+            Camera.nearClipPlane = 0.1f;
+            Camera.farClipPlane = 200f;
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<CameraFit>();
 
@@ -86,7 +86,7 @@ namespace SugarShack
             var shackGo = new GameObject("Sugar Shack");
             shackGo.transform.SetParent(root, false);
             shackGo.transform.localPosition = new Vector3(6.5f, 0, 5f);
-            shackGo.transform.localRotation = Quaternion.Euler(0, -15f, 0);
+            shackGo.transform.localRotation = Quaternion.identity;
             shack = shackGo.AddComponent<SugarShackBuilding>();
             shack.Build();
 
@@ -99,7 +99,7 @@ namespace SugarShack
             var standGo = new GameObject("Farm Stand");
             standGo.transform.SetParent(root, false);
             standGo.transform.localPosition = new Vector3(6.5f, 0, -1.5f);
-            standGo.transform.localRotation = Quaternion.Euler(0, -20f, 0);
+            standGo.transform.localRotation = Quaternion.identity;
             stand = standGo.AddComponent<FarmStand>();
             stand.Build();
         }
@@ -169,25 +169,35 @@ namespace SugarShack
         }
     }
 
-    /// <summary>Pulls the camera back on tall/narrow screens (phones in portrait) so everything stays in view.</summary>
+    /// <summary>
+    /// Isometric camera rig. Keeps the whole homestead in view on any screen shape,
+    /// from wide monitors to phones in portrait.
+    /// </summary>
     public class CameraFit : MonoBehaviour
     {
+        public const float Pitch = 30f;
+        public const float Yaw = 45f;
+
+        // The ground point the camera centres on, and how much of the scene must stay visible.
+        public Vector3 Focus = new Vector3(-1f, 0.5f, 4f);
+        public float MinHalfHeight = 8.5f;
+        public float MinHalfWidth = 13f;
+
         Camera cam;
-        Vector3 basePos;
-        Vector3 lookAt = new Vector3(0f, 0f, 2.5f);
 
         void Awake()
         {
             cam = GetComponent<Camera>();
-            basePos = transform.position;
+            transform.rotation = Quaternion.Euler(Pitch, Yaw, 0f);
+            Apply();
         }
 
-        void LateUpdate()
+        void LateUpdate() => Apply();
+
+        void Apply()
         {
-            float aspect = cam.aspect;
-            float k = aspect >= 1.6f ? 1f : Mathf.Clamp(1.6f / aspect, 1f, 3.2f);
-            transform.position = lookAt + (basePos - lookAt) * k;
-            transform.LookAt(lookAt);
+            cam.orthographicSize = Mathf.Max(MinHalfHeight, MinHalfWidth / Mathf.Max(0.1f, cam.aspect));
+            transform.position = Focus - transform.forward * 60f;
         }
     }
 }

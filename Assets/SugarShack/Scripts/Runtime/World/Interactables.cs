@@ -46,7 +46,9 @@ namespace SugarShack
 
             bucket = new GameObject("Bucket");
             bucket.transform.SetParent(transform, false);
-            bucket.transform.localPosition = new Vector3(0, 0.75f, -0.32f);
+            // Hang the bucket on the side of the trunk that faces the isometric camera.
+            bucket.transform.localPosition = new Vector3(-0.23f, 0.75f, -0.23f);
+            bucket.transform.localRotation = Quaternion.Euler(0, 45f, 0);
             Shapes.Primitive(PrimitiveType.Cylinder, "Pail", bucket.transform, Vector3.zero, new Vector3(0.3f, 0.17f, 0.3f), Palette.Metal);
             Shapes.Primitive(PrimitiveType.Cube, "Lid", bucket.transform, new Vector3(0, 0.2f, 0.02f), new Vector3(0.34f, 0.03f, 0.3f), Palette.Metal)
                 .transform.localRotation = Quaternion.Euler(-20, 0, 0);
@@ -125,14 +127,15 @@ namespace SugarShack
         public void Build()
         {
             Shapes.Primitive(PrimitiveType.Cylinder, "Tank", transform, new Vector3(0, 0.8f, 0), new Vector3(1.3f, 0.8f, 1.3f), Palette.Metal);
-            level = Shapes.Primitive(PrimitiveType.Cylinder, "Level", transform, new Vector3(0, 0, -0.62f), new Vector3(0.25f, 0.01f, 0.1f), Palette.Sap).transform;
+            level = Shapes.Primitive(PrimitiveType.Cylinder, "Level", transform, new Vector3(-0.44f, 0, -0.44f), new Vector3(0.25f, 0.01f, 0.1f), Palette.Sap).transform;
+            level.localRotation = Quaternion.Euler(0, 45f, 0); // face the isometric camera
         }
 
         public void Refresh(GameState s)
         {
             float f = Mathf.Clamp01((float)(s.tankSap / s.TankCapacity));
             level.localScale = new Vector3(0.25f, Mathf.Max(0.01f, 0.78f * f), 0.1f);
-            level.localPosition = new Vector3(0, 0.02f + 0.78f * f, -0.62f);
+            level.localPosition = new Vector3(-0.44f, 0.02f + 0.78f * f, -0.44f);
         }
     }
 
