@@ -114,6 +114,16 @@ namespace SugarShack
             return d;
         }
 
+        /// <summary>Debug: toggle the 16-color palette shader (F9).</summary>
+        public static bool PaletteTogglePressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.F9);
+#endif
+        }
+
         /// <summary>Open or close the shop (gamepad Y / Triangle, Tab, B).</summary>
         public static bool ShopTogglePressed()
         {

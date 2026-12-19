@@ -13,6 +13,15 @@ namespace SugarShack
     {
         public const int TargetHeight = 256;
 
+        /// <summary>
+        /// The 16-color palette shader is off until it's confirmed to compile on this
+        /// project's render pipeline (it showed an all-pink screen). Press F9 in Play
+        /// mode to try it; press again to turn it off.
+        /// </summary>
+        public static bool UsePaletteShader = false;
+
+        Material paletteMaterial;
+
         Camera worldCam;
         RenderTexture rt;
         RawImage image;
@@ -54,8 +63,8 @@ namespace SugarShack
             image.raycastTarget = false;
 
             var shader = Resources.Load<Shader>("Shaders/PixelPalette");
-            if (shader != null && shader.isSupported) image.material = new Material(shader);
-            else Debug.LogWarning("[SugarShack] Palette shader missing; showing pixels without the palette.");
+            if (shader != null && shader.isSupported) paletteMaterial = new Material(shader);
+            ApplyPalette();
 
             Rebuild();
         }
@@ -63,6 +72,18 @@ namespace SugarShack
         void LateUpdate()
         {
             if (Screen.width != lastW || Screen.height != lastH) Rebuild();
+            if (GameInput.PaletteTogglePressed())
+            {
+                UsePaletteShader = !UsePaletteShader;
+                ApplyPalette();
+            }
+        }
+
+        void ApplyPalette()
+        {
+            image.material = UsePaletteShader ? paletteMaterial : null;
+            if (UsePaletteShader && paletteMaterial == null)
+                Debug.LogWarning("[SugarShack] Palette shader could not load on this render pipeline.");
         }
 
         void Rebuild()
