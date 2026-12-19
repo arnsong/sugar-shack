@@ -1,0 +1,366 @@
+using System.Collections.Generic;
+using SugarShack.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem.UI;
+#endif
+
+namespace SugarShack
+{
+    /// <summary>
+    /// Placeholder HUD built entirely in code: stats, calendar, hints, the shop,
+    /// popups, and the welcome / "while you were away" card.
+    /// </summary>
+    public class Hud : MonoBehaviour
+    {
+        static readonly Color PanelColor = new Color(0.16f, 0.12f, 0.10f, 0.82f);
+        static readonly Color ButtonColor = new Color(0.78f, 0.45f, 0.12f, 1f);
+        static readonly Color ButtonDisabled = new Color(0.40f, 0.36f, 0.33f, 1f);
+        static readonly Color Cream = new Color(1f, 0.96f, 0.88f);
+
+        GameManager gm;
+        Font font;
+        RectTransform canvasRect;
+        Text stats, calendar, hint;
+        GameObject shopPanel, modal;
+        Text modalTitle, modalBody;
+        Button modalButton, shopButton;
+        readonly Dictionary<UpgradeId, ShopRow> rows = new Dictionary<UpgradeId, ShopRow>();
+        readonly List<PopupItem> popups = new List<PopupItem>();
+        float refreshTimer;
+
+        public bool ShopOpen => shopPanel.activeSelf;
+        public bool IsModalOpen => modal.activeSelf;
+
+        class ShopRow
+        {
+            public GameObject root;
+            public Button button;
+            public Image image;
+            public Text label;
+        }
+
+        class PopupItem
+        {
+            public Text text;
+            public Vector3 world;
+            public float age;
+        }
+
+        public static Hud Build(GameManager gm)
+        {
+            var go = new GameObject("HUD");
+            go.transform.SetParent(gm.transform, false);
+            var hud = go.AddComponent<Hud>();
+            hud.gm = gm;
+            hud.Create();
+            return hud;
+        }
+
+        void Create()
+        {
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            EnsureEventSystem();
+
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+            gameObject.AddComponent<GraphicRaycaster>();
+            canvasRect = (RectTransform)transform;
+
+            // Stats (top left)
+            var statsPanel = Panel("Stats", transform, new Vector2(0, 1), new Vector2(24, -24), new Vector2(420, 210));
+            stats = Label(statsPanel.transform, "", 30, TextAnchor.UpperLeft, new Vector2(20, 14));
+
+            // Calendar and weather (top right)
+            var calPanel = Panel("Calendar", transform, new Vector2(1, 1), new Vector2(-24, -24), new Vector2(460, 120));
+            calendar = Label(calPanel.transform, "", 28, TextAnchor.UpperRight, new Vector2(20, 14));
+
+            // Hint (bottom centre)
+            var hintPanel = Panel("Hint", transform, new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(900, 64));
+            hint = Label(hintPanel.transform, "", 28, TextAnchor.MiddleCenter, new Vector2(16, 8));
+
+            // Shop button (bottom right)
+            shopButton = MakeButton("ShopButton", transform, "Shop  (Tab / Y)", new Vector2(1, 0), new Vector2(-24, 24), new Vector2(300, 80), ToggleShop);
+
+            BuildShop();
+            BuildModal();
+        }
+
+        void EnsureEventSystem()
+        {
+            if (EventSystem.current != null) return;
+            var es = new GameObject("EventSystem");
+            es.transform.SetParent(transform.parent, false);
+            es.AddComponent<EventSystem>();
+#if ENABLE_INPUT_SYSTEM
+            es.AddComponent<InputSystemUIInputModule>();
+#else
+            es.AddComponent<StandaloneInputModule>();
+#endif
+        }
+
+        void BuildShop()
+        {
+            int count = Upgrades.All.Length;
+            float rowH = 84, pad = 16;
+            shopPanel = Panel("Shop", transform, new Vector2(1, 0.5f), new Vector2(-24, 30), new Vector2(560, 90 + (count + 1) * (rowH + 8)));
+            Label(shopPanel.transform, "Shop", 38, TextAnchor.UpperCenter, new Vector2(pad, 14)).fontStyle = FontStyle.Bold;
+
+            for (int i = 0; i < count; i++)
+            {
+                var id = Upgrades.All[i];
+                var b = MakeButton(id.ToString(), shopPanel.transform, "", new Vector2(0.5f, 1), new Vector2(0, -80 - i * (rowH + 8)), new Vector2(520, rowH), () => gm.OnBuy(id));
+                var label = b.GetComponentInChildren<Text>();
+                label.fontSize = 24;
+                label.alignment = TextAnchor.MiddleLeft;
+                rows[id] = new ShopRow { root = b.gameObject, button = b, image = b.GetComponent<Image>(), label = label };
+            }
+
+            Button reset = null;
+            bool armed = false;
+            reset = MakeButton("Reset", shopPanel.transform, "Start over (erase save)", new Vector2(0.5f, 1), new Vector2(0, -80 - count * (rowH + 8)), new Vector2(520, 60), () =>
+            {
+                var resetLabel = reset.GetComponentInChildren<Text>();
+                if (!armed)
+                {
+                    armed = true;
+                    resetLabel.text = "Sure? Click again to erase";
+                    return;
+                }
+                armed = false;
+                resetLabel.text = "Start over (erase save)";
+                gm.ResetGame();
+            });
+            reset.GetComponent<Image>().color = ButtonDisabled;
+            reset.GetComponentInChildren<Text>().fontSize = 22;
+            shopPanel.SetActive(false);
+        }
+
+        void BuildModal()
+        {
+            modal = Panel("Modal", transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 460));
+            modalTitle = Label(modal.transform, "", 44, TextAnchor.UpperCenter, new Vector2(30, 26));
+            modalTitle.fontStyle = FontStyle.Bold;
+            modalBody = Label(modal.transform, "", 28, TextAnchor.UpperCenter, new Vector2(40, 100));
+            modalButton = MakeButton("OK", modal.transform, "Lovely!", new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(280, 80), CloseModal);
+            modal.SetActive(false);
+        }
+
+        // ---- Public API -----------------------------------------------------
+
+        public void ToggleShop()
+        {
+            if (IsModalOpen) return;
+            shopPanel.SetActive(!shopPanel.activeSelf);
+            if (ShopOpen) RefreshShop(gm.State);
+            if (ShopOpen && GameInput.UsingDirectionalInput)
+                Select(FirstAvailableRow());
+            else
+                Select(null);
+        }
+
+        public void ShowWelcome()
+        {
+            ShowModal("Welcome to Sugar Shack",
+                "Late winter, and the sap is starting to run.\n\n" +
+                "Tap a maple, collect its sap, and the fire in the shack\n" +
+                "boils it into syrup. Sell jars at the farm stand and\n" +
+                "spend your coins in the shop.\n\n" +
+                "Mouse or touch: click things.  Gamepad: bumpers to\nchoose, A to use, Y for the shop.");
+        }
+
+        public void ShowAwaySummary(OfflineReport r)
+        {
+            double hours = r.secondsAway / 3600.0;
+            string away = hours >= 1 ? $"{hours:0.#} hours" : $"{r.secondsAway / 60.0:0} minutes";
+            string capped = r.secondsAway > r.secondsSimulated + 1 ? $"\n(Progress is capped at {GameBalance.OfflineCapSeconds / 3600:0} hours for now.)" : "";
+            ShowModal("While you were away",
+                $"You were gone {away}.\n\n" +
+                $"Sap gathered: {r.sapCollected:0.#} L\n" +
+                $"Syrup made: {r.syrupMade / GameBalance.JarLiters:0.#} jars\n" +
+                $"Jars sold: {r.jarsSold}   Coins earned: {r.coinsEarned:0}\n" +
+                $"Days passed: {r.daysPassed}{capped}");
+        }
+
+        public void CloseModal()
+        {
+            modal.SetActive(false);
+            Select(null);
+        }
+
+        public void Popup(Vector3 world, string message, Color color)
+        {
+            PopupItem p = null;
+            foreach (var existing in popups)
+                if (!existing.text.gameObject.activeSelf) { p = existing; break; }
+            if (p == null)
+            {
+                var t = Label(transform, "", 30, TextAnchor.MiddleCenter, Vector2.zero);
+                var rt = t.rectTransform;
+                rt.anchorMin = rt.anchorMax = Vector2.zero;
+                rt.sizeDelta = new Vector2(500, 50);
+                t.raycastTarget = false;
+                var outline = t.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0, 0, 0, 0.6f);
+                p = new PopupItem { text = t };
+                popups.Add(p);
+            }
+            p.text.text = message;
+            p.text.color = color;
+            p.world = world;
+            p.age = 0;
+            p.text.gameObject.SetActive(true);
+            p.text.transform.SetAsLastSibling();
+        }
+
+        public void Refresh(GameState s, string focusPrompt)
+        {
+            UpdatePopups();
+
+            refreshTimer -= Time.unscaledDeltaTime;
+            if (refreshTimer > 0) return;
+            refreshTimer = 0.1f;
+
+            stats.text =
+                $"Coins: {s.coins:0}\n" +
+                $"Syrup: {s.Jars} jars\n" +
+                $"Sap tank: {s.tankSap:0} / {s.TankCapacity:0} L\n" +
+                $"Taps: {s.TappedCount} hung, {s.spareTaps} spare\n" +
+                $"{s.BoilerName}{(s.stokeTimer > 0 ? "  (stoked!)" : "")}";
+
+            var weather = Weather.ForDay(s.year, s.day);
+            calendar.text = $"Year {s.year}, day {s.day} of {GameBalance.DaysPerSeason}\n{Weather.Describe(weather)}";
+
+            hint.text = focusPrompt ?? GuideHint(s);
+
+            if (ShopOpen) RefreshShop(s);
+        }
+
+        // ---- Internals ------------------------------------------------------
+
+        string GuideHint(GameState s)
+        {
+            if (s.TappedCount == 0) return "Click a maple tree to tap it";
+            if (s.tankSap < 1 && s.syrupLiters < GameBalance.JarLiters && s.lifetimeJarsSold == 0) return "Wait for sap to drip, then click the tree to collect it";
+            if (s.lifetimeJarsSold == 0 && s.Jars == 0) return "The shack boils sap into syrup. Click it to stoke the fire";
+            if (s.lifetimeJarsSold == 0) return "Click the farm stand to sell a jar";
+            if (s.tapsBought == 0) return "Open the shop and buy another spile and bucket";
+            return "Find the slowest step and upgrade it";
+        }
+
+        void RefreshShop(GameState s)
+        {
+            foreach (var kv in rows)
+            {
+                var id = kv.Key;
+                var row = kv.Value;
+                bool available = Upgrades.IsAvailable(s, id);
+                row.root.SetActive(available);
+                if (!available) continue;
+                bool afford = Upgrades.CanBuy(s, id);
+                row.button.interactable = afford;
+                row.image.color = afford ? ButtonColor : ButtonDisabled;
+                row.label.text = $"  {Upgrades.Name(id)}  -  {Upgrades.Cost(s, id):0} coins\n  <size=20>{Upgrades.Description(id)}</size>";
+            }
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (GameInput.UsingDirectionalInput && (selected == null || !selected.activeInHierarchy))
+                Select(FirstAvailableRow());
+        }
+
+        GameObject FirstAvailableRow()
+        {
+            foreach (var id in Upgrades.All)
+                if (rows[id].root.activeSelf) return rows[id].root;
+            return null;
+        }
+
+        void ShowModal(string title, string body)
+        {
+            shopPanel.SetActive(false);
+            modalTitle.text = title;
+            modalBody.text = body;
+            modal.SetActive(true);
+            modal.transform.SetAsLastSibling();
+            Select(modalButton.gameObject);
+        }
+
+        static void Select(GameObject go)
+        {
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(go);
+        }
+
+        void UpdatePopups()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            float scale = canvasRect.rect.width / Mathf.Max(1, Screen.width);
+            foreach (var p in popups)
+            {
+                if (!p.text.gameObject.activeSelf) continue;
+                p.age += Time.deltaTime;
+                if (p.age > 1.2f) { p.text.gameObject.SetActive(false); continue; }
+                Vector3 sp = cam.WorldToScreenPoint(p.world + Vector3.up * p.age * 1.2f);
+                p.text.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) * scale;
+                var c = p.text.color;
+                c.a = Mathf.Clamp01(1.6f - p.age * 1.4f);
+                p.text.color = c;
+            }
+        }
+
+        GameObject Panel(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = anchor;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            go.GetComponent<Image>().color = PanelColor;
+            return go;
+        }
+
+        Text Label(Transform parent, string text, int size, TextAnchor align, Vector2 padding)
+        {
+            var go = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(padding.x, padding.x * 0.5f);
+            rt.offsetMax = new Vector2(-padding.x, -padding.y);
+            var t = go.GetComponent<Text>();
+            t.font = font;
+            t.fontSize = size;
+            t.alignment = align;
+            t.color = Cream;
+            t.supportRichText = true;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            t.text = text;
+            return t;
+        }
+
+        Button MakeButton(string name, Transform parent, string text, Vector2 anchor, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = Panel(name, parent, anchor, pos, size);
+            go.GetComponent<Image>().color = ButtonColor;
+            var b = go.AddComponent<Button>();
+            var colors = b.colors;
+            colors.highlightedColor = new Color(1f, 0.9f, 0.7f);
+            colors.selectedColor = new Color(1f, 0.85f, 0.45f);
+            colors.disabledColor = new Color(0.8f, 0.8f, 0.8f, 0.8f);
+            b.colors = colors;
+            b.onClick.AddListener(onClick);
+            var label = Label(go.transform, text, 28, TextAnchor.MiddleCenter, new Vector2(8, 4));
+            label.fontStyle = FontStyle.Bold;
+            return b;
+        }
+    }
+}
