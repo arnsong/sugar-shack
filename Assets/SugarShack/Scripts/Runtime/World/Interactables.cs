@@ -98,19 +98,7 @@ namespace SugarShack
             var board = Shapes.Primitive(PrimitiveType.Cube, "Board", transform, new Vector3(0, 1.45f, 0), new Vector3(1.9f, 0.5f, 0.08f), Palette.SignBoard);
             board.transform.localRotation = Quaternion.Euler(0, 45f, 0);
 
-            var textGo = new GameObject("Label");
-            textGo.transform.SetParent(transform, false);
-            textGo.transform.localPosition = new Vector3(-0.04f, 1.45f, -0.04f);
-            textGo.transform.localRotation = Quaternion.Euler(0, 45f, 0);
-            var tm = textGo.AddComponent<TextMesh>();
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            tm.font = font;
-            textGo.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-            tm.text = text;
-            tm.fontSize = 48;
-            tm.characterSize = 0.05f;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.color = Palette.Bark;
+            // The sign's words are drawn by the HUD so they stay readable at pixel resolution.
 
             var col = gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0, 1.1f, 0);
@@ -405,7 +393,7 @@ namespace SugarShack
                 var coat = Palette.Coats[i % Palette.Coats.Length];
                 Shapes.Primitive(PrimitiveType.Capsule, "Body", c, new Vector3(0, 0.7f, 0), new Vector3(0.5f, 0.7f, 0.5f), coat);
                 Shapes.Primitive(PrimitiveType.Sphere, "Head", c, new Vector3(0, 1.55f, 0), Vector3.one * 0.38f, Palette.Skin);
-                Shapes.Primitive(PrimitiveType.Cylinder, "Hat", c, new Vector3(0, 1.78f, 0), new Vector3(0.36f, 0.08f, 0.36f), coat * 0.7f);
+                Shapes.Primitive(PrimitiveType.Cylinder, "Hat", c, new Vector3(0, 1.78f, 0), new Vector3(0.36f, 0.08f, 0.36f), Palette.DarkBlue);
                 customers[i] = c;
             }
 

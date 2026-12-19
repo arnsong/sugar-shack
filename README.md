@@ -2,7 +2,7 @@
 
 A cozy clicker/idle game about maple sugaring: tap trees, collect sap, boil it into syrup, sell jars, and grow from one bucket to a sugarhouse that runs while you're away.
 
-Built in Unity for PC first, then mobile and console. This is the **playable prototype**: placeholder low-poly shapes seen from an isometric camera, but the full game loop works.
+Built in Unity for PC first, then mobile and console. This is the **playable prototype**: placeholder low-poly shapes seen from an isometric camera, rendered with an 8-bit pixel art look, but the full game loop works.
 
 Design doc: [Maple syrup game design](https://claude.ai/artifact/2rqs4ugTayEgPz8NtNKPFc)
 
@@ -52,6 +52,12 @@ Assets/SugarShack/
 - **Game rules** are in `Scripts/Core/Simulation.cs` and `Upgrades.cs`. The same code runs the live game, offline progress, and the tests.
 - **Input** goes through `GameInput.cs`, which reads mouse, touch, keyboard and gamepad through the Input System package (or the legacy Input Manager if that's what the project uses).
 - **Saving** is JSON in `Application.persistentDataPath`, behind an `ISaveStorage` interface so console save APIs can be plugged in later. It autosaves every 30 seconds and when the app is paused or closed.
+
+## The 8-bit look
+
+The world camera draws into a small image about 256 pixels tall (`PixelRenderer.cs`). That image is scaled up with hard pixels and snapped to a 16-color palette with dithering (`Resources/Shaders/PixelPalette.shader`). All object colors come from that palette (`Palette` in `Art.cs`). The HUD stays sharp on top and uses the pixel font **Press Start 2P** by CodeMan38, licensed under the SIL Open Font License (`Resources/Fonts/PressStart2P-OFL.txt`).
+
+To make it chunkier or finer, change `PixelRenderer.TargetHeight`.
 
 ## Before publishing (not in the prototype)
 

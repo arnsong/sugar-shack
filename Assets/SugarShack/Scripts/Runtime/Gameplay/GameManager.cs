@@ -17,6 +17,7 @@ namespace SugarShack
         const float AutosaveSeconds = 30f;
 
         public GameState State { get; private set; }
+        public PixelRenderer Pixels { get; private set; }
         public Area CurrentArea { get; private set; } = Area.Woodlot;
 
         World world;
@@ -39,7 +40,9 @@ namespace SugarShack
             State = SaveSystem.LoadOrNew(out bool loaded);
             world = World.Build(transform, State);
             cam = world.Camera;
+            Pixels = PixelRenderer.Create(transform, cam);
             hud = Hud.Build(this);
+            foreach (var (sign, area) in world.Signs) hud.AddWorldLabel(sign.transform, sign.label, area);
 
             if (loaded && State.lastSavedUtcTicks > 0)
             {
@@ -140,7 +143,7 @@ namespace SugarShack
 
             if (GameInput.TryGetPointerPress(out Vector2 screenPos) && !IsOverUi(screenPos))
             {
-                var ray = cam.ScreenPointToRay(screenPos);
+                var ray = cam.ScreenPointToRay(Pixels.ScreenToRender(screenPos));
                 if (Physics.Raycast(ray, out RaycastHit hit, 200f))
                 {
                     var target = hit.collider.GetComponentInParent<Interactable>();

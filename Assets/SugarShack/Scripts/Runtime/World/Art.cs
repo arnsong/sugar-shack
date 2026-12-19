@@ -3,46 +3,59 @@ using UnityEngine;
 
 namespace SugarShack
 {
-    /// <summary>Placeholder palette for the low-poly look. Swap for real art later.</summary>
+    /// <summary>
+    /// 8-bit palette (PICO-8 style, 16 colors). Every object uses one of these, and
+    /// the screen image is snapped back to them after lighting (see PixelRenderer).
+    /// </summary>
     public static class Palette
     {
-        public static readonly Color Sky = new Color(0.78f, 0.86f, 0.93f);
-        public static readonly Color Snow = new Color(0.93f, 0.95f, 0.98f);
-        public static readonly Color Bark = new Color(0.36f, 0.27f, 0.22f);
-        public static readonly Color[] Canopy =
-        {
-            new Color(0.66f, 0.29f, 0.24f),
-            new Color(0.74f, 0.38f, 0.26f),
-            new Color(0.58f, 0.26f, 0.28f),
-        };
-        public static readonly Color Pine = new Color(0.20f, 0.36f, 0.30f);
-        public static readonly Color Metal = new Color(0.70f, 0.72f, 0.75f);
-        public static readonly Color Sap = new Color(0.85f, 0.80f, 0.55f);
-        public static readonly Color Syrup = new Color(0.78f, 0.45f, 0.12f);
-        public static readonly Color ShackWall = new Color(0.55f, 0.24f, 0.18f);
-        public static readonly Color Roof = new Color(0.30f, 0.30f, 0.33f);
-        public static readonly Color Wood = new Color(0.62f, 0.46f, 0.30f);
-        public static readonly Color Fire = new Color(1.00f, 0.55f, 0.15f);
-        public static readonly Color Steam = new Color(1f, 1f, 1f, 0.8f);
-        public static readonly Color Focus = new Color(1.00f, 0.85f, 0.35f);
-        public static readonly Color Awning = new Color(0.85f, 0.30f, 0.25f);
-        public static readonly Color Interior = new Color(0.14f, 0.10f, 0.09f);
-        public static readonly Color InteriorWall = new Color(0.58f, 0.42f, 0.30f);
-        public static readonly Color Floorboards = new Color(0.45f, 0.33f, 0.24f);
-        public static readonly Color Road = new Color(0.55f, 0.52f, 0.50f);
-        public static readonly Color SignBoard = new Color(0.86f, 0.74f, 0.52f);
-        public static readonly Color Stone = new Color(0.55f, 0.55f, 0.57f);
-        public static readonly Color Iron = new Color(0.20f, 0.20f, 0.22f);
-        public static readonly Color Brick = new Color(0.60f, 0.28f, 0.22f);
-        public static readonly Color BoilingSap = new Color(0.90f, 0.70f, 0.35f);
-        public static readonly Color SapFoam = new Color(0.98f, 0.92f, 0.75f);
-        public static readonly Color Skin = new Color(0.95f, 0.78f, 0.65f);
-        public static readonly Color[] Coats =
-        {
-            new Color(0.25f, 0.42f, 0.65f),
-            new Color(0.75f, 0.25f, 0.25f),
-            new Color(0.35f, 0.55f, 0.35f),
-        };
+        static Color C(int r, int g, int b) => new Color(r / 255f, g / 255f, b / 255f);
+
+        public static readonly Color Black = C(0, 0, 0);
+        public static readonly Color DarkBlue = C(29, 43, 83);
+        public static readonly Color DarkPurple = C(126, 37, 83);
+        public static readonly Color DarkGreen = C(0, 135, 81);
+        public static readonly Color Brown = C(171, 82, 54);
+        public static readonly Color DarkGrey = C(95, 87, 79);
+        public static readonly Color LightGrey = C(194, 195, 199);
+        public static readonly Color White = C(255, 241, 232);
+        public static readonly Color Red = C(255, 0, 77);
+        public static readonly Color Orange = C(255, 163, 0);
+        public static readonly Color Yellow = C(255, 236, 39);
+        public static readonly Color Green = C(0, 228, 54);
+        public static readonly Color Blue = C(41, 173, 255);
+        public static readonly Color Lavender = C(131, 118, 156);
+        public static readonly Color Pink = C(255, 119, 168);
+        public static readonly Color Peach = C(255, 204, 170);
+
+        // What each thing in the world is painted with.
+        public static readonly Color Sky = Blue;
+        public static readonly Color Snow = White;
+        public static readonly Color Bark = DarkGrey;
+        public static readonly Color[] Canopy = { Red, Orange, DarkPurple };
+        public static readonly Color Pine = DarkGreen;
+        public static readonly Color Metal = LightGrey;
+        public static readonly Color Sap = Peach;
+        public static readonly Color Syrup = Orange;
+        public static readonly Color ShackWall = Red;
+        public static readonly Color Roof = DarkBlue;
+        public static readonly Color Wood = Brown;
+        public static readonly Color Fire = Orange;
+        public static readonly Color Steam = White;
+        public static readonly Color Focus = Yellow;
+        public static readonly Color Awning = Red;
+        public static readonly Color Interior = Black;
+        public static readonly Color InteriorWall = Brown;
+        public static readonly Color Floorboards = DarkGrey;
+        public static readonly Color Road = DarkGrey;
+        public static readonly Color SignBoard = Peach;
+        public static readonly Color Stone = LightGrey;
+        public static readonly Color Iron = DarkBlue;
+        public static readonly Color Brick = Brown;
+        public static readonly Color BoilingSap = Yellow;
+        public static readonly Color SapFoam = White;
+        public static readonly Color Skin = Peach;
+        public static readonly Color[] Coats = { Blue, Red, Green };
     }
 
     /// <summary>

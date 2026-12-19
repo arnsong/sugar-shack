@@ -27,6 +27,9 @@ namespace SugarShack
 
         public Camera Camera { get; private set; }
 
+        /// <summary>Signposts and the screen each stands on, so the HUD can label them.</summary>
+        public readonly List<(Signpost sign, Area area)> Signs = new List<(Signpost, Area)>();
+
         Transform root;
         CameraFit rig;
         readonly Dictionary<Area, List<Interactable>> interactables = new Dictionary<Area, List<Interactable>>();
@@ -87,10 +90,11 @@ namespace SugarShack
             var sun = lightGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.95f, 0.86f);
-            sun.intensity = 1.1f;
-            sun.shadows = LightShadows.Soft;
+            // Strong ambient and a modest sun keep colors close to the palette; hard shadows read as pixels.
+            sun.intensity = 0.7f;
+            sun.shadows = LightShadows.Hard;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.62f, 0.66f, 0.74f);
+            RenderSettings.ambientLight = new Color(0.78f, 0.78f, 0.80f);
 
             focusRing = Shapes.Primitive(PrimitiveType.Cylinder, "FocusRing", root, Vector3.zero, new Vector3(2f, 0.02f, 2f), Palette.Focus).transform;
             focusRing.gameObject.SetActive(false);
@@ -134,6 +138,7 @@ namespace SugarShack
             var s = go.AddComponent<Signpost>();
             s.Build(to, label);
             interactables[from].Add(s);
+            Signs.Add((s, from));
         }
 
         // ---- Woodlot: tapping and collecting --------------------------------

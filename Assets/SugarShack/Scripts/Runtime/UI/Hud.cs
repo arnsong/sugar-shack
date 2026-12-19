@@ -15,13 +15,18 @@ namespace SugarShack
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        static readonly Color PanelColor = new Color(0.16f, 0.12f, 0.10f, 0.82f);
-        static readonly Color ButtonColor = new Color(0.78f, 0.45f, 0.12f, 1f);
-        static readonly Color ButtonDisabled = new Color(0.40f, 0.36f, 0.33f, 1f);
-        static readonly Color Cream = new Color(1f, 0.96f, 0.88f);
+        // 8-bit styling: palette colors, square panels with hard borders, a pixel font.
+        static readonly Color PanelColor = new Color(Palette.DarkBlue.r, Palette.DarkBlue.g, Palette.DarkBlue.b, 0.94f);
+        static readonly Color BorderColor = Palette.White;
+        static readonly Color ButtonColor = Palette.Orange;
+        static readonly Color ButtonDisabled = Palette.DarkGrey;
+        static readonly Color Cream = Palette.White;
+        static readonly Color ButtonText = Palette.Black;
 
         GameManager gm;
         Font font;
+        float fontScale = 1f;
+        readonly List<WorldLabel> worldLabels = new List<WorldLabel>();
         RectTransform canvasRect;
         Text stats, calendar, hint;
         GameObject shopPanel, modal;
@@ -45,6 +50,13 @@ namespace SugarShack
             public Text label;
         }
 
+        class WorldLabel
+        {
+            public Transform anchor;
+            public Area area;
+            public GameObject root;
+        }
+
         class PopupItem
         {
             public Text text;
@@ -64,7 +76,9 @@ namespace SugarShack
 
         void Create()
         {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = Resources.Load<Font>("Fonts/PressStart2P-Regular");
+            if (font != null) fontScale = 0.62f; // the pixel font runs wide
+            else font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             EnsureEventSystem();
 
             var canvas = gameObject.AddComponent<Canvas>();
@@ -77,11 +91,11 @@ namespace SugarShack
             canvasRect = (RectTransform)transform;
 
             // Stats (top left)
-            var statsPanel = Panel("Stats", transform, new Vector2(0, 1), new Vector2(24, -24), new Vector2(420, 210));
+            var statsPanel = Panel("Stats", transform, new Vector2(0, 1), new Vector2(24, -24), new Vector2(480, 210));
             stats = Label(statsPanel.transform, "", 30, TextAnchor.UpperLeft, new Vector2(20, 14));
 
             // Calendar and weather (top right)
-            var calPanel = Panel("Calendar", transform, new Vector2(1, 1), new Vector2(-24, -24), new Vector2(460, 120));
+            var calPanel = Panel("Calendar", transform, new Vector2(1, 1), new Vector2(-24, -24), new Vector2(440, 120));
             calendar = Label(calPanel.transform, "", 28, TextAnchor.UpperRight, new Vector2(20, 14));
 
             // Hint (bottom centre)
@@ -111,15 +125,15 @@ namespace SugarShack
 
         void BuildNav()
         {
-            var bar = Panel("Nav", transform, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(860, 84));
-            navWoodlot = MakeButton("Woodlot", bar.transform, "Woodlot", new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(200, 64), () => gm.GoTo(Area.Woodlot));
-            navSugarhouse = MakeButton("Sugarhouse", bar.transform, "Sugarhouse", new Vector2(0, 0.5f), new Vector2(220, 0), new Vector2(220, 64), () => gm.GoTo(Area.SugarhouseOutside));
-            navStand = MakeButton("FarmStand", bar.transform, "Farm stand", new Vector2(0, 0.5f), new Vector2(450, 0), new Vector2(200, 64), () => gm.GoTo(Area.FarmStand));
-            navInOut = MakeButton("InOut", bar.transform, "Go inside", new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(190, 64),
+            var bar = Panel("Nav", transform, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(820, 84));
+            navWoodlot = MakeButton("Woodlot", bar.transform, "Woodlot", new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(180, 64), () => gm.GoTo(Area.Woodlot));
+            navSugarhouse = MakeButton("Sugarhouse", bar.transform, "Sugarhouse", new Vector2(0, 0.5f), new Vector2(200, 0), new Vector2(200, 64), () => gm.GoTo(Area.SugarhouseOutside));
+            navStand = MakeButton("FarmStand", bar.transform, "Farm stand", new Vector2(0, 0.5f), new Vector2(410, 0), new Vector2(180, 64), () => gm.GoTo(Area.FarmStand));
+            navInOut = MakeButton("InOut", bar.transform, "Go inside", new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(200, 64),
                 () => gm.GoTo(area == Area.SugarhouseInside ? Area.SugarhouseOutside : Area.SugarhouseInside));
             navInOutLabel = navInOut.GetComponentInChildren<Text>();
             foreach (var b in new[] { navWoodlot, navSugarhouse, navStand, navInOut })
-                b.GetComponentInChildren<Text>().fontSize = 24;
+                b.GetComponentInChildren<Text>().fontSize = Scaled(24);
         }
 
         public void SetArea(Area a)
@@ -142,22 +156,23 @@ namespace SugarShack
         {
             int count = Upgrades.All.Length;
             float rowH = 84, pad = 16;
-            shopPanel = Panel("Shop", transform, new Vector2(1, 0.5f), new Vector2(-24, 30), new Vector2(560, 90 + (count + 1) * (rowH + 8)));
-            Label(shopPanel.transform, "Shop", 38, TextAnchor.UpperCenter, new Vector2(pad, 14)).fontStyle = FontStyle.Bold;
+            shopPanel = Panel("Shop", transform, new Vector2(1, 0.5f), new Vector2(-24, 30), new Vector2(680, 90 + (count + 1) * (rowH + 8)));
+            Label(shopPanel.transform, "Shop", 38, TextAnchor.UpperCenter, new Vector2(pad, 14));
 
             for (int i = 0; i < count; i++)
             {
                 var id = Upgrades.All[i];
-                var b = MakeButton(id.ToString(), shopPanel.transform, "", new Vector2(0.5f, 1), new Vector2(0, -80 - i * (rowH + 8)), new Vector2(520, rowH), () => gm.OnBuy(id));
+                var b = MakeButton(id.ToString(), shopPanel.transform, "", new Vector2(0.5f, 1), new Vector2(0, -80 - i * (rowH + 8)), new Vector2(640, rowH), () => gm.OnBuy(id));
                 var label = b.GetComponentInChildren<Text>();
-                label.fontSize = 24;
+                label.fontSize = Scaled(24);
                 label.alignment = TextAnchor.MiddleLeft;
+                label.lineSpacing = 1.3f;
                 rows[id] = new ShopRow { root = b.gameObject, button = b, image = b.GetComponent<Image>(), label = label };
             }
 
             Button reset = null;
             bool armed = false;
-            reset = MakeButton("Reset", shopPanel.transform, "Start over (erase save)", new Vector2(0.5f, 1), new Vector2(0, -80 - count * (rowH + 8)), new Vector2(520, 60), () =>
+            reset = MakeButton("Reset", shopPanel.transform, "Start over (erase save)", new Vector2(0.5f, 1), new Vector2(0, -80 - count * (rowH + 8)), new Vector2(640, 60), () =>
             {
                 var resetLabel = reset.GetComponentInChildren<Text>();
                 if (!armed)
@@ -171,15 +186,14 @@ namespace SugarShack
                 gm.ResetGame();
             });
             reset.GetComponent<Image>().color = ButtonDisabled;
-            reset.GetComponentInChildren<Text>().fontSize = 22;
+            reset.GetComponentInChildren<Text>().fontSize = Scaled(22);
             shopPanel.SetActive(false);
         }
 
         void BuildModal()
         {
-            modal = Panel("Modal", transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 460));
+            modal = Panel("Modal", transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160, 520));
             modalTitle = Label(modal.transform, "", 44, TextAnchor.UpperCenter, new Vector2(30, 26));
-            modalTitle.fontStyle = FontStyle.Bold;
             modalBody = Label(modal.transform, "", 28, TextAnchor.UpperCenter, new Vector2(40, 100));
             modalButton = MakeButton("OK", modal.transform, "Lovely!", new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(280, 80), CloseModal);
             modal.SetActive(false);
@@ -252,9 +266,41 @@ namespace SugarShack
             p.text.transform.SetAsLastSibling();
         }
 
+        /// <summary>A crisp HUD label that follows something in the world (signposts).</summary>
+        public void AddWorldLabel(Transform anchor, string text, Area area)
+        {
+            var panel = Panel("WorldLabel", transform, Vector2.zero, Vector2.zero, new Vector2(40 + text.Length * 20 * fontScale, 46));
+            ((RectTransform)panel.transform).pivot = new Vector2(0.5f, 0f);
+            panel.GetComponent<Image>().color = Palette.Peach;
+            panel.GetComponent<Image>().raycastTarget = false;
+            panel.GetComponent<Outline>().effectColor = Palette.Brown;
+            var label = Label(panel.transform, text, 24, TextAnchor.MiddleCenter, new Vector2(6, 4));
+            label.color = Palette.Black;
+            panel.transform.SetAsFirstSibling(); // under the other HUD panels
+            worldLabels.Add(new WorldLabel { anchor = anchor, area = area, root = panel });
+        }
+
+        void UpdateWorldLabels(Area here)
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            float scale = canvasRect.rect.width / Mathf.Max(1, Screen.width);
+            foreach (var w in worldLabels)
+            {
+                bool show = w.area == here && !IsModalOpen;
+                w.root.SetActive(show);
+                if (!show) continue;
+                Vector2 sp = gm.Pixels.RenderToScreen(cam.WorldToScreenPoint(w.anchor.position + Vector3.up * 1.9f));
+                ((RectTransform)w.root.transform).anchoredPosition = sp * scale;
+            }
+        }
+
+        int Scaled(int size) => Mathf.Max(8, Mathf.RoundToInt(size * fontScale));
+
         public void Refresh(GameState s, Area here, string focusPrompt)
         {
             UpdatePopups();
+            UpdateWorldLabels(here);
 
             refreshTimer -= Time.unscaledDeltaTime;
             if (refreshTimer > 0) return;
@@ -316,7 +362,7 @@ namespace SugarShack
                 bool afford = Upgrades.CanBuy(s, id);
                 row.button.interactable = afford;
                 row.image.color = afford ? ButtonColor : ButtonDisabled;
-                row.label.text = $"  {Upgrades.Name(id)}  -  {Upgrades.Cost(s, id):0} coins\n  <size=20>{Upgrades.Description(id)}</size>";
+                row.label.text = $"  {Upgrades.Name(id)}  -  {Upgrades.Cost(s, id):0} coins\n  <size={Scaled(20)}>{Upgrades.Description(id)}</size>";
             }
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             if (GameInput.UsingDirectionalInput && (selected == null || !selected.activeInHierarchy))
@@ -355,8 +401,8 @@ namespace SugarShack
                 if (!p.text.gameObject.activeSelf) continue;
                 p.age += Time.deltaTime;
                 if (p.age > 1.2f) { p.text.gameObject.SetActive(false); continue; }
-                Vector3 sp = cam.WorldToScreenPoint(p.world + Vector3.up * p.age * 1.2f);
-                p.text.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) * scale;
+                Vector2 sp = gm.Pixels.RenderToScreen(cam.WorldToScreenPoint(p.world + Vector3.up * p.age * 1.2f));
+                p.text.rectTransform.anchoredPosition = sp * scale;
                 var c = p.text.color;
                 c.a = Mathf.Clamp01(1.6f - p.age * 1.4f);
                 p.text.color = c;
@@ -372,6 +418,10 @@ namespace SugarShack
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
             go.GetComponent<Image>().color = PanelColor;
+            var border = go.AddComponent<Outline>();
+            border.effectColor = BorderColor;
+            border.effectDistance = new Vector2(4, -4);
+            border.useGraphicAlpha = false;
             return go;
         }
 
@@ -386,7 +436,7 @@ namespace SugarShack
             rt.offsetMax = new Vector2(-padding.x, -padding.y);
             var t = go.GetComponent<Text>();
             t.font = font;
-            t.fontSize = size;
+            t.fontSize = Scaled(size);
             t.alignment = align;
             t.color = Cream;
             t.supportRichText = true;
@@ -409,7 +459,7 @@ namespace SugarShack
             b.colors = colors;
             b.onClick.AddListener(onClick);
             var label = Label(go.transform, text, 28, TextAnchor.MiddleCenter, new Vector2(8, 4));
-            label.fontStyle = FontStyle.Bold;
+            label.color = ButtonText;
             return b;
         }
     }
